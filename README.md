@@ -9,8 +9,7 @@ A binary classification problem with a prediction horizon, on the **EDP open win
 turbines, Portugal; 10-minute SCADA + a logbook of confirmed failures), taken from the
 [CARE To Compare](https://zenodo.org/records/14006163) dataset.
 
-**The whole project is one notebook**, using only `pandas` + `scikit-learn` — simple enough to
-explain end to end.
+**The whole project is one notebook**, using only `pandas` + `scikit-learn`.
 
 ---
 
