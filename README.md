@@ -1,116 +1,107 @@
-# Wind-Turbine Component Failure Prediction
+# Early Fault Detection in Wind Turbines — 3 Real Wind Farms
 
-**Predictive maintenance on real wind-farm SCADA data.** Given a turbine's sensor history, the
-model answers a simple operational question for each critical component:
+**Predictive maintenance on real SCADA data.** Given a turbine's sensor stream, the model answers:
 
-> **Will this component fail in the next *N* days?**
+> **Will a component fail within the next 14 days — while the turbine is still running normally?**
 
-It is tackled **two complementary ways**, per component, for the four costliest subsystems —
-**gearbox** (multiplicadora), **generator** (generador), **transformer** (transformador) and
-**hydraulic group** (grupo hidráulico):
+It's a binary classification problem with a prediction horizon, applied to the
+**[CARE To Compare](https://zenodo.org/records/14006163)** benchmark — **89 turbine-years of real
+10-minute SCADA data**, **36 turbines**, **3 wind farms**, with a logbook of confirmed failures.
 
-1. **Classification** — *"will it fail in the next N days?"* (evaluated with PR-AUC).
-2. **Regression** — *"how many days until failure?"* (Remaining Useful Life, evaluated with
-   cross-validated, out-of-sample **R²**).
+| Wind farm | Turbines | Features | Notes |
+|---|---|---|---|
+| **A** | 5 (onshore, Portugal — EDP) | 86 | Sensors are **documented**, so results are physically interpretable |
+| **B** | offshore, Germany | 257 | Anonymised sensors |
+| **C** | offshore, Germany | 957 | Anonymised sensors |
 
-The whole analysis lives in one notebook and uses only the standard data-science stack
-(`pandas` + `scikit-learn`), so every step can be explained end to end.
-
----
-
-## Why it matters
-
-An unplanned gearbox failure means an unexpected stop, an emergency crane, and lost production.
-Catching the early warning signs days in advance lets a team **schedule** the repair instead of
-reacting to a breakdown. The cost is asymmetric — **missing a real failure (false negative) is far
-worse than a false alarm (false positive)** — and the modelling choices reflect that.
+Only `pandas` + `scikit-learn` are used (Logistic Regression baseline + Random Forest), so every
+modelling step can be explained end to end.
 
 ---
 
-## Approach at a glance
+## Key results
 
-| Step | What we do | Why |
-|------|-----------|-----|
-| **Label** | Mark every reading in the *N* days before a confirmed failure as positive | Turns the failure log into a supervised target |
-| **Features** | Rolling-window summaries (mean, std, min, max, **trend**) of each signal | A failure shows up as a *trend*, not a single reading |
-| **Split** | Train on the **past**, test on the **future** (by date) | Avoids data leakage — the #1 mistake in time-series ML |
-| **Models** | Logistic Regression (baseline) → Random Forest | Simple, transparent, and interpretable |
-| **Metric** | **PR-AUC** for classification; cross-validated **R²** for the regression framing | Failures are rare (accuracy misleads); R² is the right score for a continuous days-to-failure target |
-| **Validation** | `cross_val_score` averaged with `np.mean()`, folds **grouped by failure episode** (`GroupKFold`) | An honest out-of-sample estimate — each fold is tested on failures it never saw |
-| **Explain** | `feature_importances_` and coefficients | The model should lean on the physically relevant sensors |
+**Per farm** (Random Forest, validated by `GroupKFold` on held-out failure events):
 
-> **On vibration:** open SCADA datasets rarely include raw vibration, so we use **bearing and oil
-> temperatures as condition indicators** — the standard industry proxy, since a failing bearing
-> heats up before it breaks.
+| Farm | Positive rate | ROC-AUC | PR-AUC |
+|---|---|---|---|
+| A | 2.2% | **0.72** | 0.14 |
+| B | 1.6% | 0.56 | 0.02 |
+| C | 6.3% | 0.65 | 0.09 |
 
----
+**The headline finding — not all failures are equally predictable.** On Farm A (where sensors are
+named), a per-component detector shows that **gearbox failures are caught very reliably ~2 weeks
+ahead**, while generator/hydraulic failures leave almost no SCADA fingerprint at this horizon:
 
-## Selected results *(demo data — illustrative)*
+| Component (Farm A) | Failure events | ROC-AUC | PR-AUC |
+|---|---|---|---|
+| **Gearbox** | 3 | **0.99** | 0.28 |
+| Hydraulic | 6 | 0.60 | 0.01 |
+| Generator | 2 | 0.45 | 0.01 |
 
-Early-warning readout — the predicted failure probability climbs and crosses the alert threshold
-**days before** a real gearbox failure:
+![Detectability by component](reports/figures/care_03_by_component.png)
 
-![Early warning](reports/figures/07_early_warning_GEARBOX.png)
+**Why the gearbox is predictable — and interpretable.** The model's most important signals are
+exactly the ones an engineer would name: the **gearbox bearing and oil temperatures running hot
+versus the turbine's own normal**.
 
-Precision–Recall by component, and the sensors the gearbox model relies on:
+![Gearbox feature importances](reports/figures/care_04_gearbox_importances.png)
 
-![PR curves](reports/figures/04_pr_curves.png)
-![Feature importances](reports/figures/06_importances_GEARBOX.png)
+The signal is visible directly, and the model turns it into an early warning that crosses the alert
+threshold days before the failure:
 
-**Regression framing (Remaining Useful Life).** Predicting *days-to-failure* and scoring it with
-cross-validated, out-of-sample R² (`GroupKFold` by failure episode) — the model counts down the
-days to a gearbox failure it never saw in training:
-
-![RUL predicted vs actual](reports/figures/08_rul_scatter_GEARBOX.png)
-
-*(The figures above are produced from the synthetic demo data so the repo renders out of the box.
-Re-run the notebook on the real EDP dataset for meaningful numbers — see below.)*
+![Degradation](reports/figures/care_05_degradation.png)
+![Early warning](reports/figures/care_06_early_warning.png)
 
 ---
 
-## Getting the data
+## Approach
 
-The project targets the **[EDP Open Data](https://www.edp.com/en/innovation/data)** wind farm:
-10-minute SCADA signals from 5 turbines (2016–2017) plus a **confirmed-failure log** labelled by
-component.
-
-You have two options.
-
-### Option A — run immediately on demo data (no download)
-Just run the notebook. If `data/raw/` is empty it auto-generates a small **synthetic** dataset
-with the exact EDP schema (via `make_sample_data.py`) and prints a clear "demo mode" banner.
-Great for a first look; the numbers are illustrative only.
-
-### Option B — use the real EDP data
-1. Download the EDP wind-turbine dataset (e.g. from Kaggle — search *"EDP wind turbine SCADA
-   failures"*, or the EDP open-data page).
-2. Drop the files into `data/raw/`. The loader auto-detects them, so you just need:
-   - the **SCADA signal** files (the 2016 and 2017 turbine sensor files), and
-   - the **failure log** (the file that contains a `Component` column with values like
-     `GEARBOX`, `GENERATOR`, `TRANSFORMER`, `HYDRAULIC_GROUP`).
-3. Re-run the notebook. It will use the real files automatically (no code changes needed).
+| Step | What | Why |
+|---|---|---|
+| **Label** | Positive = the **14 days before** a confirmed failure, while the turbine is still operating (status normal/derated/idling) | Predicts a failure *brewing*, not one that already stopped the turbine |
+| **Features** | Per sensor: level, **deviation from the turbine's own healthy baseline (z-score)**, smoothed z-score, variability, short-term trend | Absolute values aren't comparable across turbines; "hotter than its own normal" is |
+| **Validation** | `GroupKFold` by **event** (each fold tested on failures it never saw) | Honest, leakage-free estimate of real-world skill |
+| **Models** | Logistic Regression → Random Forest | Simple, transparent, interpretable |
+| **Metrics** | **PR-AUC** (rare events) + ROC-AUC | Accuracy is meaningless when <2% of rows are positive |
 
 ---
 
-## How to run
+## Architecture
+
+The raw dataset is ~17 GB, so the heavy work is split from the analysis:
+
+```
+CARE zip ──► build_features.py ──►  data/processed/*.parquet  ──►  notebook (model + results)
+             (read, downsample,       (compact, per farm)            pandas + scikit-learn
+              baseline z-scores,
+              rolling features)
+```
+
+- **`build_features.py`** reads every event CSV straight from the zip, keeps the reliable `*_avg`
+  channels, downsamples to ~hourly, builds baseline-deviation + rolling features, labels the 14-day
+  run-up, and writes one small Parquet per farm.
+- **`notebooks/wind_turbine_failure_prediction.ipynb`** loads those Parquet files and does all the
+  modelling, evaluation and plots.
+
+---
+
+## Reproduce it
 
 ```bash
-# 1. Create and activate a virtual environment (Python 3.12+; built on 3.14)
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS/Linux:
-source .venv/bin/activate
-
-# 2. Install dependencies
+python -m venv .venv && .venv\Scripts\activate        # Windows (built on Python 3.14)
 pip install -r requirements.txt
 
-# 3. Launch Jupyter and open the notebook
+# 1. Download CARE To Compare (v6) and put the zip in data/:
+#    https://zenodo.org/records/14006163   ->   data/CARE_To_Compare.zip
+python build_features.py A B C                          # -> data/processed/*.parquet
+
+# 2. Run the notebook
 jupyter lab notebooks/wind_turbine_failure_prediction.ipynb
 ```
 
-Then **Run All**. Everything is driven from the configuration cell (§2) — change `HORIZON_DAYS`,
-`WINDOW_HOURS`, or `TRAIN_END` and re-run.
+The dataset (~17 GB raw, hundreds of MB processed) is **not** committed — the notebook ships with its
+outputs so results are visible on GitHub without downloading anything.
 
 ---
 
@@ -118,24 +109,19 @@ Then **Run All**. Everything is driven from the configuration cell (§2) — cha
 
 ```
 wind-turbine-failure-prediction/
-├─ notebooks/
-│  └─ wind_turbine_failure_prediction.ipynb   # the full analysis (start here)
-├─ make_sample_data.py     # generates synthetic demo data with the EDP schema
+├─ notebooks/wind_turbine_failure_prediction.ipynb   # the analysis (start here)
+├─ build_features.py        # raw CARE zip -> compact per-farm feature tables
 ├─ requirements.txt
-├─ reports/figures/        # charts exported by the notebook
-└─ data/raw/               # your EDP files (git-ignored)
+├─ reports/figures/         # figures shown above
+└─ data/                    # raw zip + processed parquet (git-ignored)
 ```
 
 ---
 
-## Limitations
+## Limitations & next steps
 
-- **Few confirmed failures** — a couple of dozen labelled events, so per-component results are
-  evidence rather than precise figures.
-- **Temperature as a vibration proxy** — real vibration channels would likely help.
-- **One farm, two years** — patterns may not transfer to other turbine models or climates.
-
-## Possible next steps
-
-Add vibration data, calibrate probabilities to expected maintenance cost, and wrap the trained
-model in a scheduled scoring job that retrains as new confirmed outcomes arrive.
+- **Few confirmed failures** (tens of events), so per-component numbers are indicative, not precise.
+- **Farms B/C are anonymised**, so their signals can't be tied to a physical cause.
+- A **14-day horizon** is a deliberate choice; shorter is easier, longer is harder.
+- **Next:** calibrate the alert threshold to maintenance cost, add vibration channels where
+  available, and score turbines continuously with periodic retraining as new failures are confirmed.
