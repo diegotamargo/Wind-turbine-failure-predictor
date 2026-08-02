@@ -17,3 +17,6 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local-only slide deck (not part of the repo)
+presentacion.html

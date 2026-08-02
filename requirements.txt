@@ -5,8 +5,6 @@ numpy==2.5.1
 scikit-learn==1.9.0
 scipy==1.18.0
 matplotlib==3.11.1
-seaborn==0.13.2
-pyarrow==25.0.0          # fast Parquet I/O for the prepared feature tables
 
 # Jupyter (to open and run the notebook).
 jupyterlab==4.6.2
