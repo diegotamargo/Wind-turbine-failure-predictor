@@ -17,29 +17,24 @@ turbines, Portugal; 10-minute SCADA + a logbook of confirmed failures), taken fr
 
 | Model | ROC-AUC | PR-AUC |
 |---|---|---|
-| Logistic Regression | 0.60 | 0.02 |
-| **Random Forest** | **0.70** | 0.12 |
+| Logistic Regression | 0.61 | 0.02 |
+| **Random Forest** | **0.68** | 0.09 |
 | *(baseline = positive rate)* | — | *0.015* |
 
-**The headline finding — not all failures are equally predictable.** Building a detector per
-component shows that **gearbox failures are caught very reliably ~2 weeks ahead**, while
-generator/hydraulic failures leave almost no SCADA fingerprint at this horizon:
+**The headline finding — not all failures are equally predictable.** Breaking down the same
+detector by component shows that **gearbox failures leave the clearest signal**, while generator
+and hydraulic failures are much harder to anticipate at this horizon:
 
 | Component | Failure events | ROC-AUC | PR-AUC |
 |---|---|---|---|
-| **Gearbox** | 3 | **0.99** | 0.47 |
-| Hydraulic | 6 | 0.58 | 0.01 |
-| Generator | 2 | 0.45 | 0.00 |
+| **Gearbox** | 3 | **0.98** | 0.21 |
+| Hydraulic | 6 | 0.65 | 0.01 |
+| Generator | 2 | 0.49 | 0.00 |
 
 ![Detectability by component](reports/figures/02_by_component.png)
 
-**Why the gearbox is predictable — and interpretable.** The model's most important signals are
-exactly the ones an engineer would name — the **gearbox bearing and oil temperatures running hot
-versus the turbine's own normal**:
-
-![Gearbox feature importances](reports/figures/03_gearbox_importances.png)
-
-The signal is visible directly, and the model turns it into an early warning ~2 weeks before failure:
+The gearbox-bearing temperature signal is visible directly, and the model turns it into an early
+warning about 10 days before failure:
 
 ![Degradation](reports/figures/04_degradation.png)
 ![Early warning](reports/figures/05_early_warning.png)
@@ -67,13 +62,14 @@ dataset — no separate preprocessing scripts.)*
 python -m venv .venv && .venv\Scripts\activate        # Windows (built on Python 3.14)
 pip install -r requirements.txt
 
-# Download CARE To Compare (v6) and put the zip in data/:
-#   https://zenodo.org/records/14006163   ->   data/CARE_To_Compare.zip
+# Download CARE To Compare (v6), unzip it inside data/, and keep Wind Farm A:
+#   data/CARE_To_Compare/Wind Farm A/
 jupyter lab notebooks/wind_turbine_failure_prediction.ipynb   # then Run All
 ```
 
-The notebook reads Wind Farm A directly from the zip. The dataset is **not** committed (it's large);
-the notebook ships with its outputs, so results are visible on GitHub without downloading anything.
+The notebook reads Wind Farm A from the extracted data folder. The dataset is **not** committed
+(it's large); the notebook ships with its outputs, so results are visible on GitHub without
+downloading anything.
 
 ---
 
