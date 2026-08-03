@@ -17,8 +17,8 @@ turbines, Portugal; 10-minute SCADA + a logbook of confirmed failures), taken fr
 
 | Model | ROC-AUC | PR-AUC |
 |---|---|---|
-| Logistic Regression | 0.61 | 0.02 |
-| **Random Forest** | **0.68** | 0.09 |
+| Logistic Regression | 0.61 | 0.021 |
+| **Random Forest** | **0.68** | 0.088 |
 | *(baseline = positive rate)* | — | *0.015* |
 
 **The headline finding — not all failures are equally predictable.** Breaking down the same
@@ -27,9 +27,9 @@ and hydraulic failures are much harder to anticipate at this horizon:
 
 | Component | Failure events | ROC-AUC | PR-AUC |
 |---|---|---|---|
-| **Gearbox** | 3 | **0.98** | 0.21 |
-| Hydraulic | 6 | 0.65 | 0.01 |
-| Generator | 2 | 0.49 | 0.00 |
+| **Gearbox** | 3 | **0.98** | 0.207 |
+| Hydraulic | 6 | 0.65 | 0.014 |
+| Generator | 2 | 0.49 | 0.004 |
 
 ![Detectability by component](reports/figures/02_by_component.png)
 
